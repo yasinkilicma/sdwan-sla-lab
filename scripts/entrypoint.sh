@@ -8,5 +8,7 @@ if [ "$ROLE" = "responder" ]; then
     exec tail -f /dev/null
 fi
 
-echo "controller placeholder: sleeping (Task 3 adds routing, Task 5 adds controller.py)"
+# ROLE=controller: start on WAN-1
+ip route replace "$SERVICE_IP" via "$WAN1_GW"
+echo "initial route: $SERVICE_IP via $WAN1_GW (wan1)"
 exec tail -f /dev/null
