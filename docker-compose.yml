@@ -1,0 +1,42 @@
+networks:
+  wan1-net:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 10.81.0.0/24
+  wan2-net:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 10.82.0.0/24
+
+services:
+  site-a:
+    build: .
+    cap_add:
+      - NET_ADMIN
+      - NET_RAW
+    environment:
+      - ROLE=controller
+      - SERVICE_IP=10.100.0.1/32
+      - WAN1_GW=10.81.0.20
+      - WAN2_GW=10.82.0.20
+    networks:
+      wan1-net:
+        ipv4_address: 10.81.0.10
+      wan2-net:
+        ipv4_address: 10.82.0.10
+
+  site-b:
+    build: .
+    cap_add:
+      - NET_ADMIN
+      - NET_RAW
+    environment:
+      - ROLE=responder
+      - SERVICE_IP=10.100.0.1/32
+    networks:
+      wan1-net:
+        ipv4_address: 10.81.0.20
+      wan2-net:
+        ipv4_address: 10.82.0.20
