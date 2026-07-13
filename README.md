@@ -65,8 +65,8 @@ sdwan-sla-lab/
 - Controller erkennt SLA-Verletzung und schaltet nachweislich (Log-Zeitstempel)
   innerhalb weniger Sekunden auf WAN-2 um
 - `scripts/degrade.sh wan1 off` → Rückschaltung auf WAN-1 nach Hysterese-Fenster
-- README dokumentiert eine gemessene Failover-Zeit (z.B. "Erkennung + Umschaltung
-  in < 3s") als konkrete, zitierbare Kennzahl fürs CV
+- Gemessene Failover-Zeit: Erkennung + Umschaltung von WAN-1 auf WAN-2 in 9 Sekunden
+  (Log-Zeitstempel aus `docker logs sdwan-sla-lab-site-a-1`, siehe Schnellstart unten)
 
 ## Nicht im Scope
 
