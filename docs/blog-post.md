@@ -2,7 +2,7 @@
 
 > Ein Lernprojekt, das das Kernprinzip von SD-WAN in 7 Schritten nachbaut —
 > mit Docker, Python und einem Schuss `tc netem`. Am Ende misst man eine
-> echte Failover-Zeit von 9 Sekunden. Erklärt für Menschen, die noch nie was
+> echte Failover-Zeit von 6-9 Sekunden. Erklärt für Menschen, die noch nie was
 > von SD-WAN gehört haben.
 
 ---
@@ -118,7 +118,7 @@ Dazu drei Bausteine:
 
 Warum bauen wir das zuerst und isoliert? Weil man Logik, die keine I/O
 macht, **in Millisekunden mit Unit-Tests prüfen** kann. Kein Docker, kein
-Root, kein Warten. Wir schreiben 12 Tests:
+Root, kein Warten. Wir schreiben 13 Tests:
 
 - Wenn beide Links gesund sind → bleib auf WAN-1 ✓
 - Wenn WAN-1 kaputt ist und WAN-2 gut ist → wechsle zu WAN-2 ✓
@@ -135,10 +135,10 @@ nur zurück, wenn WAN-1 mir **dreimal hintereinander** beweist, dass es
 wirklich wieder gesund ist."*
 
 ```
-12 passed in 0.17s
+13 passed in 0.03s
 ```
 
-12 Tests, grün, in unter einer Sekunde. Das Gehirn funktioniert.
+13 Tests, grün, in unter einer Sekunde. Das Gehirn funktioniert.
 
 ### Schritt 2 — Das Lagenaufbauen (Docker-Compose)
 
@@ -272,20 +272,23 @@ ohne echten Bagger.
 Der Demo-Ablauf:
 
 ```
-T0 = 13:53:06Z   ← degrade.sh on  (Baustelle auf WAN-1)
-                   Controller pingt WAN-1, sieht 150ms + 66% loss
+T0 = 14:11:46Z   ← degrade.sh on  (Baustelle auf WAN-1)
+                   Controller pingt WAN-1, sieht 152ms + 33% loss
                    → "SLA violation detected -> switching wan1 -> wan2"
-13:53:15Z        ← switch passiert (9 Sekunden nach T0)
-13:53:28Z        ← degrade.sh off (Baustelle weg)
-                   Controller pingt WAN-1, sieht 0.3ms + 0% loss
+14:11:52Z        ← switch passiert (6 Sekunden nach T0)
+14:12:14Z        ← degrade.sh off (Baustelle weg)
+                   Controller pingt WAN-1, sieht 0.4ms + 0% loss
                    → wartet 3 gute Messungen (Hysterese)
-13:53:42Z        ← "switching wan2 -> wan1" (Rückschaltung)
+14:12:19Z        ← "switching wan2 -> wan1" (Rückschaltung)
 ```
 
-**Gemessene Failover-Zeit: 9 Sekunden.** Das ist keine geschätzte Zahl,
-kein Platzhalter — das ist der echte Abstand zwischen dem
-`degrade.sh on`-Zeitpunkt und dem `switching wan1 -> wan2`-Zeitstempel im
-Log. Konkret, zitierbar, reproduzierbar.
+**Gemessene Failover-Zeit: 6-9 Sekunden**, je nach Lauf. Das ist keine
+geschätzte Zahl, kein Platzhalter — das ist der echte Abstand zwischen
+dem `degrade.sh on`-Zeitpunkt und dem `switching wan1 -> wan2`-Zeitstempel
+im Log, über mehrere Durchläufe hinweg gemessen. Die Spanne kommt vom
+Ping-Timeout-Zyklus: pro Runde werden bis zu 3 Pings mit je 1s Timeout
+pro Link geschickt, das schwankt je nachdem wie schnell die ersten
+Antworten (nicht) kommen.
 
 ### Schritt 7 — README schreiben
 
@@ -327,7 +330,7 @@ Schwellwerte, ein Zähler und gesunder Menschenverstand.
 
 ### 1. TDD lohnt sich auch bei kleinen Projekten
 
-Die 12 Unit-Tests in Schritt 1 haben **zwei Denkfehler** im
+Die 13 Unit-Tests in Schritt 1 haben **zwei Denkfehler** im
 Entscheidungsbaum aufgedeckt, bevor ich auch nur eine Zeile
 Controller-Code geschrieben habe. Der Test "bleib auf WAN-1, wenn beide
 kaputt sind" war der wichtigste — ohne den hätte ich wahrscheinlich
@@ -356,6 +359,22 @@ Rolle wird über `ROLE=controller|responder` gesteuert. Das hat den
 großen Vorteil, dass man die Container-Rollen ändern kann, ohne das
 Image neu bauen zu müssen — nur Env-Var anpassen, neu starten, fertig.
 
+### 5. Unit-Tests mit erfundenen Beispielen reichen nicht
+
+Nachdem alles lief, ist mir im Live-Log ein unmöglicher Wert
+aufgefallen: `loss_pct=6667.0` — ein Verlust weit über 100%. Der Grund:
+Alpines `ping` gibt bei nicht-runden Verlustquoten Nachkommastellen aus
+(`66.6667% packet loss`), aber meine Parsing-Regex `(\d+)% packet loss`
+erwartete nur ganze Zahlen und griff sich versehentlich die Ziffern
+hinter dem Komma heraus. Die Entscheidungslogik hat trotzdem richtig
+geschaltet, weil der Schwellwert längst überschritten war — aber die
+protokollierte Metrik war Unsinn. Meine ursprünglichen Tests hatten nur
+sauber erfundene Werte wie `0%` und `100%` genutzt, nie das reale
+Alpine-Format. Die Lehre: Unit-Tests mit handgeschriebenen Beispielen
+sind nur so gut wie ihre Annahmen über echte Eingabedaten — deshalb der
+Sprung von 12 auf 13 Tests, inklusive eines Regressionstests, der genau
+dieses Format abdeckt.
+
 ---
 
 ## Die Dateien auf einen Blick
@@ -370,7 +389,7 @@ sdwan-sla-lab/
 │   ├── entrypoint.sh          # Rollen-Dispatch + initiale WAN-1-Route
 │   └── degrade.sh             # tc netem an/aus — die künstliche Baustelle
 ├── tests/
-│   └── test_sla_policy.py     # 12 pytest-Tests, laufen ohne Docker
+│   └── test_sla_policy.py     # 13 pytest-Tests, laufen ohne Docker
 ├── requirements-dev.txt       # pytest
 └── README.md
 ```
@@ -380,7 +399,7 @@ sdwan-sla-lab/
 ## Probier es selbst aus
 
 ```bash
-git clone <repo>
+git clone https://github.com/yasinkilicma/sdwan-sla-lab
 cd sdwan-sla-lab
 
 # Unit-Tests — kein Docker nötig
@@ -396,7 +415,7 @@ docker logs -f sdwan-sla-lab-site-a-1
 
 # In einem anderen Terminal: Baustelle auf WAN-1 legen
 ./scripts/degrade.sh on
-# → Log zeigt "switching wan1 -> wan2" innerhalb ~9 Sekunden
+# → Log zeigt "switching wan1 -> wan2" innerhalb ~6-9 Sekunden
 
 # Baustelle wegnehmen
 ./scripts/degrade.sh off

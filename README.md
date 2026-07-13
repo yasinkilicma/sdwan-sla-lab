@@ -95,8 +95,9 @@ docker exec sdwan-sla-lab-site-a-1 ping -c 4 10.100.0.1
 - Controller erkennt SLA-Verletzung und schaltet nachweislich (Log-Zeitstempel)
   innerhalb weniger Sekunden auf WAN-2 um
 - `./scripts/degrade.sh off` → Rückschaltung auf WAN-1 nach Hysterese-Fenster
-- Gemessene Failover-Zeit: Erkennung + Umschaltung von WAN-1 auf WAN-2 in 9 Sekunden
-  (Log-Zeitstempel aus `docker logs sdwan-sla-lab-site-a-1`, siehe Schnellstart unten)
+- Gemessene Failover-Zeit: Erkennung + Umschaltung von WAN-1 auf WAN-2 typischerweise
+  in 6-9 Sekunden (abhängig vom Ping-Timeout-Zyklus: bis zu 3x1s pro Link und Runde;
+  Log-Zeitstempel aus `docker logs sdwan-sla-lab-site-a-1`, siehe Schnellstart unten)
 
 ## Nicht im Scope
 
