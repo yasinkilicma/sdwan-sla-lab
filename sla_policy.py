@@ -52,7 +52,7 @@ def decide(state: ControllerState, wan1: LinkMetrics, wan2: LinkMetrics) -> str:
     return "wan2"
 
 
-_LOSS_RE = re.compile(r"(\d+)% packet loss")
+_LOSS_RE = re.compile(r"([\d.]+)% packet loss")
 _RTT_RE = re.compile(r"rtt min/avg/max/mdev = [\d.]+/([\d.]+)/")
 
 

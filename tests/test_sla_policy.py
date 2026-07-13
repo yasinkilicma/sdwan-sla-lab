@@ -1,6 +1,8 @@
 import sys
 from pathlib import Path
 
+import pytest
+
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from sla_policy import (
@@ -107,13 +109,30 @@ def test_parse_ping_output_full_loss():
 
 
 def test_parse_ping_output_partial_loss():
+    # Alpine's iputils-ping reports non-round loss ratios with decimals
+    # (e.g. 1 of 3 packets received -> "66.6667% packet loss"), not "66%".
     output = """PING 10.81.0.20 (10.81.0.20) 56(84) bytes of data.
 64 bytes from 10.81.0.20: icmp_seq=1 ttl=64 time=150.234 ms
 
 --- 10.81.0.20 ping statistics ---
-3 packets transmitted, 1 received, 66% packet loss, time 2010ms
+3 packets transmitted, 1 received, 66.6667% packet loss, time 2010ms
 rtt min/avg/max/mdev = 150.234/150.234/150.234/0.000 ms
 """
     metrics = parse_ping_output(output)
-    assert metrics.loss_pct == 66.0
+    assert metrics.loss_pct == pytest.approx(66.6667)
     assert metrics.latency_ms == 150.234
+
+
+def test_parse_ping_output_loss_pct_never_exceeds_100():
+    # Regression test: a naive `(\d+)% packet loss` regex greedily matches
+    # the digits after the decimal point in "66.6667%", yielding a bogus
+    # loss_pct of 6667.0. Any parsed loss value must stay in [0, 100].
+    output = """PING 10.81.0.20 (10.81.0.20) 56(84) bytes of data.
+64 bytes from 10.81.0.20: icmp_seq=1 ttl=64 time=150.641 ms
+
+--- 10.81.0.20 ping statistics ---
+3 packets transmitted, 1 received, 66.6667% packet loss, time 2062ms
+rtt min/avg/max/mdev = 150.641/150.641/150.641/0.000 ms
+"""
+    metrics = parse_ping_output(output)
+    assert 0.0 <= metrics.loss_pct <= 100.0
