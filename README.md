@@ -49,6 +49,36 @@ sdwan-sla-lab/
 └── README.md
 ```
 
+## Schnellstart
+
+```bash
+cd sdwan-sla-lab
+python3 -m venv venv && ./venv/bin/pip install -r requirements-dev.txt
+./venv/bin/pytest tests/ -v          # SLA-Policy-Unit-Tests, kein Docker nötig
+
+docker compose build
+docker compose up -d
+```
+
+## Live-Failover-Demo
+
+```bash
+docker logs -f sdwan-sla-lab-site-a-1   # in einem Terminal offen lassen
+
+./scripts/degrade.sh on     # WAN-1 künstlich verschlechtern
+# -> Log zeigt "SLA violation detected -> switching wan1 -> wan2"
+
+./scripts/degrade.sh off    # WAN-1 wiederherstellen
+# -> Log zeigt nach Hysterese-Fenster "switching wan2 -> wan1"
+```
+
+## Verbindung testen
+
+```bash
+docker exec sdwan-sla-lab-site-a-1 ip route show 10.100.0.1
+docker exec sdwan-sla-lab-site-a-1 ping -c 4 10.100.0.1
+```
+
 ## SLA-Parameter (Startwerte, in `controller.py` konfigurierbar)
 
 | Parameter          | Wert     |
@@ -61,10 +91,10 @@ sdwan-sla-lab/
 ## Erfolgskriterien
 
 - `docker compose up` bringt beide Sites hoch, Traffic läuft initial über WAN-1
-- `scripts/degrade.sh wan1 on` injiziert Latenz/Loss auf WAN-1
+- `./scripts/degrade.sh on` injiziert Latenz/Loss auf WAN-1
 - Controller erkennt SLA-Verletzung und schaltet nachweislich (Log-Zeitstempel)
   innerhalb weniger Sekunden auf WAN-2 um
-- `scripts/degrade.sh wan1 off` → Rückschaltung auf WAN-1 nach Hysterese-Fenster
+- `./scripts/degrade.sh off` → Rückschaltung auf WAN-1 nach Hysterese-Fenster
 - Gemessene Failover-Zeit: Erkennung + Umschaltung von WAN-1 auf WAN-2 in 9 Sekunden
   (Log-Zeitstempel aus `docker logs sdwan-sla-lab-site-a-1`, siehe Schnellstart unten)
 
