@@ -28,17 +28,24 @@ Internet nötig).
 
 ## Projektstruktur (geplant)
 
+Ein generisches Image für beide Sites (wie in `ipsec-vpn-ikev2`), Rolle wird
+über die `ROLE`-Env-Variable gesteuert (`controller` vs. `responder`) —
+`site-b` braucht keine eigene Config-Datei, daher keine `site-a/`/`site-b/`-
+Unterverzeichnisse:
+
 ```
 sdwan-sla-lab/
-├── docker-compose.yml       # site-a, site-b, zwei Netzwerke (wan1-net, wan2-net)
-├── Dockerfile                # Alpine + iproute2, iputils, python3
-├── site-a/
-│   └── controller.py         # probe + decide + act + dashboard
-├── site-b/
-│   └── (kein Skript — reines Alpine, dient nur als ICMP-Ping-Ziel)
+├── docker-compose.yml        # site-a (ROLE=controller), site-b (ROLE=responder), zwei Netzwerke
+├── Dockerfile                 # Alpine + iproute2, iputils, python3
+├── sla_policy.py               # reine Entscheidungslogik (probe-Metriken -> aktiver Pfad), unit-getestet
+├── controller.py                # probe (ping) + decide (sla_policy) + act (ip route) + Dashboard-Log
 ├── scripts/
-│   ├── entrypoint.sh          # Routing-Setup beim Containerstart
-│   └── degrade.sh             # tc netem an/aus für Live-Demo
+│   ├── entrypoint.sh            # Routing-Setup + Rollen-Dispatch beim Containerstart
+│   └── degrade.sh               # tc netem an/aus für Live-Demo
+├── tests/
+│   └── test_sla_policy.py       # pytest, läuft lokal ohne Docker
+├── requirements-dev.txt
+├── .gitignore
 └── README.md
 ```
 
