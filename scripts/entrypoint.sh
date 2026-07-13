@@ -11,4 +11,4 @@ fi
 # ROLE=controller: start on WAN-1
 ip route replace "$SERVICE_IP" via "$WAN1_GW"
 echo "initial route: $SERVICE_IP via $WAN1_GW (wan1)"
-exec tail -f /dev/null
+exec python3 /app/controller.py
