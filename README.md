@@ -1,0 +1,79 @@
+# SD-WAN SLA-Path-Selection Lab — Automatisches WAN-Failover in Docker
+
+Ein SD-WAN-Lab, das das Kernprinzip von SD-WAN demonstriert: kontinuierliche
+Messung der Link-Qualität (Latenz/Paketverlust) und automatisches Umschalten
+des aktiven Pfads bei SLA-Verletzung. Folgeprojekt zu `ipsec-vpn-lab` und
+`ipsec-vpn-ikev2` — deckt den dort in "Nächste Schritte" genannten Punkt
+"SD-WAN / SLA-basiertes Routing" ab.
+
+## Architektur
+
+```
+Site-A (Branch)                                    Site-B (Hub)
+     │                                                   │
+     ├── WAN-1 (docker network "wan1-net", sauber) ──────┤
+     └── WAN-2 (docker network "wan2-net", Backup)  ──────┘
+
+controller.py läuft auf Site-A:
+  1. probe: alle 1s ICMP-Messung über WAN-1 UND WAN-2 (Latenz, Loss)
+  2. decide: SLA-Schwellwert geprüft (z.B. Latenz > 80ms ODER Loss > 5%)
+  3. act: bei Verletzung -> ip route/ip rule Wechsel auf WAN-2
+          bei Erholung (mit Hysterese) -> zurück auf WAN-1
+  4. dashboard: laufende Terminal-Ausgabe (aktiver Pfad, aktuelle Metriken)
+```
+
+Die WAN-Degradation wird künstlich per `tc netem` auf dem WAN-1-Docker-
+Network injiziert, um Failover live zu demonstrieren (kein echtes
+Internet nötig).
+
+## Projektstruktur (geplant)
+
+```
+sdwan-sla-lab/
+├── docker-compose.yml       # site-a, site-b, zwei Netzwerke (wan1-net, wan2-net)
+├── Dockerfile                # Alpine + iproute2, iputils, python3
+├── site-a/
+│   └── controller.py         # probe + decide + act + dashboard
+├── site-b/
+│   └── (kein Skript — reines Alpine, dient nur als ICMP-Ping-Ziel)
+├── scripts/
+│   ├── entrypoint.sh          # Routing-Setup beim Containerstart
+│   └── degrade.sh             # tc netem an/aus für Live-Demo
+└── README.md
+```
+
+## SLA-Parameter (Startwerte, in `controller.py` konfigurierbar)
+
+| Parameter          | Wert     |
+|---------------------|----------|
+| Latenz-Schwelle      | 80 ms    |
+| Paketverlust-Schwelle| 5 %      |
+| Messintervall        | 1 s      |
+| Hysterese            | 3 aufeinanderfolgende gute Messungen vor Rückwechsel |
+
+## Erfolgskriterien
+
+- `docker compose up` bringt beide Sites hoch, Traffic läuft initial über WAN-1
+- `scripts/degrade.sh wan1 on` injiziert Latenz/Loss auf WAN-1
+- Controller erkennt SLA-Verletzung und schaltet nachweislich (Log-Zeitstempel)
+  innerhalb weniger Sekunden auf WAN-2 um
+- `scripts/degrade.sh wan1 off` → Rückschaltung auf WAN-1 nach Hysterese-Fenster
+- README dokumentiert eine gemessene Failover-Zeit (z.B. "Erkennung + Umschaltung
+  in < 3s") als konkrete, zitierbare Kennzahl fürs CV
+
+## Nicht im Scope
+
+- Kein echter SD-WAN-Controller/Orchestrator (Single-Site-Entscheidungslogik reicht)
+- Kein BGP/dynamisches Routing (Folgeprojekt laut Roadmap in `ipsec-vpn-ikev2`)
+- Keine Web-UI/Grafana — Terminal-Dashboard genügt für den Lern-/Demo-Zweck
+- Keine echte WAN-Verbindung — `tc netem` simuliert Verschlechterung
+
+## Nächste Schritte (nach diesem Lab)
+
+- [ ] ADVPN Hub-Spoke (3+ Sites)
+- [ ] BGP over VTI
+- [ ] SLA-Path-Selection kombiniert mit IPSec-Tunneln aus den Vorgängerprojekten
+
+## Lizenz
+
+Lernprojekt.
